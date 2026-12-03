@@ -1,0 +1,65 @@
+﻿@model IEnumerable<Web_Final_Project_sem_5.Models.Farm>
+@{
+    ViewData["Title"] = "Manage Farms";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold"><i class="bi bi-tree me-2"></i>System-wide Farms</h3>
+        <p class="text-muted mb-0">Overview of all land registered across all farmers.</p>
+    </div>
+    <form asp-action="Farms" method="get" class="d-flex gap-2">
+        <input type="text" name="search" class="form-control form-control-sm" placeholder="Search farm or location..." />
+        <button type="submit" class="btn btn-sm btn-success">Search</button>
+    </form>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Farm Name</th>
+                        <th>Owner / Farmer</th>
+                        <th>Location</th>
+                        <th>Land Area</th>
+                        <th>Registered On</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">No farms found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var farm in Model)
+                        {
+                            <tr>
+                                <td class="fw-bold text-success">@farm.FarmName</td>
+                                <td>@(farm.Description ?? farm.FarmerId)</td>
+                                <td><i class="bi bi-geo-alt me-1 text-danger"></i>@farm.Location</td>
+                                <td>@farm.LandArea @farm.AreaUnit</td>
+                                <td>@farm.CreatedAt.ToString("dd MMM yyyy")</td>
+                                <td>
+                                    @if (farm.IsActive)
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Inactive</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

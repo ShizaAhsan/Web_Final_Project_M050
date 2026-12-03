@@ -1,0 +1,74 @@
+﻿@{
+    ViewData["Title"] = "Real-Time Notifications";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold"><i class="bi bi-broadcast me-2"></i>Send System Notification</h3>
+        <p class="text-muted mb-0">Push real-time alerts to farmers via SignalR.</p>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-semibold">Compose Notification</h5>
+            </div>
+            <div class="card-body">
+                <form asp-action="SendNotification" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-3">
+                        <label class="form-label">Recipient Group</label>
+                        <select name="target" class="form-select">
+                            <option value="Farmers">All Farmers (Group: Farmer)</option>
+                            <option value="All">Everyone (Broadcast: All Users)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notification Title</label>
+                        <input type="text" name="title" class="form-control" placeholder="e.g. Pest Alert / Subsidy Announcement" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Message Content</label>
+                        <textarea name="message" class="form-control" rows="4" placeholder="Enter message details that farmers will see in real-time..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-send-fill me-1"></i> Send Instant Notification
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm bg-light">
+            <div class="card-body p-4">
+                <h5 class="fw-semibold mb-3"><i class="bi bi-info-circle me-2 text-primary"></i>SignalR Push Pipeline</h5>
+                <p class="text-secondary small">
+                    When you click <strong>Send Instant Notification</strong>:
+                </p>
+                <ol class="small text-secondary ps-3">
+                    <li>The record is saved into the SQL Server <code>Notifications</code> table.</li>
+                    <li>ASP.NET Core SignalR dispatches a WebSockets/SSE packet to all connected farmer browsers.</li>
+                    <li>Connected farmers will see an immediate toast popup on their screen and their bell badge count increment without needing to refresh the page.</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>

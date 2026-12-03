@@ -1,4 +1,4 @@
-﻿@model IEnumerable<Web_Final_Project_sem_5.Models.Crop>
+@model IEnumerable<Web_Final_Project_sem_5.Models.Crop>
 
 @using Web_Final_Project_sem_5.Models
 
@@ -352,6 +352,17 @@
                                                 Update Status
                                             </button>
 
+                                        </form>
+
+                                        <form asp-action="DeleteCrop"
+                                              method="post"
+                                              class="mt-2"
+                                              onsubmit="return confirm('Delete this crop?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@crop.CropId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-trash me-1"></i>Delete
+                                            </button>
                                         </form>
 
                                     </td>

@@ -1,0 +1,71 @@
+﻿@model IEnumerable<Web_Final_Project_sem_5.Models.Crop>
+@{
+    ViewData["Title"] = "Manage Crops";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold"><i class="bi bi-flower1 me-2"></i>System-wide Crops</h3>
+        <p class="text-muted mb-0">Monitor crop distributions and growth status.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Crops" class="btn btn-sm btn-outline-secondary">All</a>
+        <a asp-action="Crops" asp-route-status="Planned" class="btn btn-sm btn-outline-warning">Planned</a>
+        <a asp-action="Crops" asp-route-status="Growing" class="btn btn-sm btn-outline-primary">Growing</a>
+        <a asp-action="Crops" asp-route-status="Harvested" class="btn btn-sm btn-outline-success">Harvested</a>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Crop</th>
+                        <th>Farm</th>
+                        <th>Sowing Date</th>
+                        <th>Expected Harvest</th>
+                        <th>Actual Harvest</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">No crop records found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var c in Model)
+                        {
+                            <tr>
+                                <td class="fw-bold text-success">@c.CropName</td>
+                                <td>@c.FarmName</td>
+                                <td>@c.SowingDate.ToString("dd MMM yyyy")</td>
+                                <td>@c.ExpectedHarvestDate.ToString("dd MMM yyyy")</td>
+                                <td>@(c.ActualHarvestDate.HasValue ? c.ActualHarvestDate.Value.ToString("dd MMM yyyy") : "-")</td>
+                                <td>
+                                    @if (c.Status == "Harvested")
+                                    {
+                                        <span class="badge bg-success">Harvested</span>
+                                    }
+                                    else if (c.Status == "Growing")
+                                    {
+                                        <span class="badge bg-primary">Growing</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Planned</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,54 @@
+﻿@model IEnumerable<Web_Final_Project_sem_5.Models.ApplicationUser>
+@{
+    ViewData["Title"] = "Manage Farmers";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold"><i class="bi bi-people me-2"></i>Registered Farmers</h3>
+        <p class="text-muted mb-0">Audit and view all farmer accounts in CropCare.</p>
+    </div>
+    <form asp-action="Farmers" method="get" class="d-flex gap-2">
+        <input type="text" name="search" class="form-control form-control-sm" placeholder="Search by name or email..." />
+        <button type="submit" class="btn btn-sm btn-success">Search</button>
+    </form>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Farmer Name</th>
+                        <th>Email / Username</th>
+                        <th>User ID</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted">No farmers found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var f in Model)
+                        {
+                            <tr>
+                                <td class="fw-bold text-success">
+                                    <i class="bi bi-person-circle me-1"></i> @f.FullName
+                                </td>
+                                <td>@f.Email</td>
+                                <td class="small text-muted"><code>@f.Id</code></td>
+                                <td><span class="badge bg-success">Active Farmer</span></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
