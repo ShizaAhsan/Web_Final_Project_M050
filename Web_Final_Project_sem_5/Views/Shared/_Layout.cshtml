@@ -30,22 +30,7 @@
                         @if (User.IsInRole("Admin"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-success fw-bold" asp-controller="Admin" asp-action="Dashboard">Admin Dashboard</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Admin" asp-action="Farmers">Farmers</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Admin" asp-action="Farms">Farms</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Admin" asp-action="Crops">Crops</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Admin" asp-action="CropTypes">Crop Types</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Admin" asp-action="Notifications">Alerts</a>
+                                <a class="nav-link text-success fw-bold" asp-controller="Admin" asp-action="Dashboard">Admin Portal</a>
                             </li>
                         }
                         else if (User.IsInRole("Farmer"))
