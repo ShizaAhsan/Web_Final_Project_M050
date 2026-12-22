@@ -9,5 +9,6 @@ namespace Web_Final_Project_sem_5.Interfaces
         Task<int> AddHarvestAsync(Harvest harvest);
         Task<int> DeleteHarvestAsync(int harvestId, string farmerId);
         Task<int> GetHarvestsCountAsync(string farmerId);
+        Task<int> GetTotalHarvestsCountAsync();
     }
 }

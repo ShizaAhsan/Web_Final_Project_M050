@@ -118,6 +118,16 @@
             <span class="menu-text">Dashboard</span>
         </a>
 
+        <a asp-controller="Admin" asp-action="Users" class="@(currentController == "Admin" && (currentAction == "Users" || currentAction == "UserDetails") ? "active" : "")">
+            <i class="bi bi-person-gear me-2"></i>
+            <span class="menu-text">Users</span>
+        </a>
+
+        <a asp-controller="Admin" asp-action="Roles" class="@(currentController == "Admin" && currentAction == "Roles" ? "active" : "")">
+            <i class="bi bi-shield-lock me-2"></i>
+            <span class="menu-text">Roles</span>
+        </a>
+
         <a asp-controller="Admin" asp-action="Farmers" class="@(currentController == "Admin" && currentAction == "Farmers" ? "active" : "")">
             <i class="bi bi-people me-2"></i>
             <span class="menu-text">Farmers</span>

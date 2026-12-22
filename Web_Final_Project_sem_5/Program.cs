@@ -1,10 +1,13 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Web_Final_Project_sem_5.Data;
 using Web_Final_Project_sem_5.Hubs;
 using Web_Final_Project_sem_5.Interfaces;
+using Web_Final_Project_sem_5.Middleware;
 using Web_Final_Project_sem_5.Models;
 using Web_Final_Project_sem_5.Repositories;
+using Web_Final_Project_sem_5.Security;
 using Web_Final_Project_sem_5.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,14 +27,21 @@ builder.Services.AddSession(options =>
     options.Cookie.IsEssential = true;
 });
 
-// Dapper Repositories Dependency Injection
-builder.Services.AddScoped<IFarmRepository, FarmRepository>();
-builder.Services.AddScoped<ICropRepository, CropRepository>();
-builder.Services.AddScoped<IHarvestRepository, HarvestRepository>();
-builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
-builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+// Dapper Database Executor & Repositories Dependency Injection
+builder.Services.AddScoped<IDbExecutor, DapperDbExecutor>();
+builder.Services.AddScoped<IFarmRepository>(sp =>
+    new FarmRepository(sp.GetRequiredService<IDbExecutor>()));
+builder.Services.AddScoped<ICropRepository>(sp =>
+    new CropRepository(sp.GetRequiredService<IDbExecutor>(), sp.GetRequiredService<IMemoryCache>()));
+builder.Services.AddScoped<IHarvestRepository>(sp =>
+    new HarvestRepository(sp.GetRequiredService<IDbExecutor>()));
+builder.Services.AddScoped<ITransactionRepository>(sp =>
+    new TransactionRepository(sp.GetRequiredService<IDbExecutor>()));
+builder.Services.AddScoped<INotificationRepository>(sp =>
+    new NotificationRepository(sp.GetRequiredService<IDbExecutor>()));
 
 // Services Dependency Injection
+builder.Services.AddScoped<ICacheService, MemoryCacheService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IWeatherService, WeatherService>();
 
@@ -52,6 +62,44 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+});
+
+// Policy-Based Authorization (combining Roles & Identity Claims)
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(CropCarePolicies.AdminOnly, policy =>
+        policy.RequireRole("Admin")
+              .RequireClaim(CropCareClaims.AccountStatus, "Active"));
+
+    options.AddPolicy(CropCarePolicies.ManageUsers, policy =>
+        policy.RequireRole("Admin")
+              .RequireClaim(CropCareClaims.AccountStatus, "Active")
+              .RequireClaim(CropCareClaims.Permission, CropCareClaims.Permissions.ManageUsers));
+
+    options.AddPolicy(CropCarePolicies.ManageRoles, policy =>
+        policy.RequireRole("Admin")
+              .RequireClaim(CropCareClaims.AccountStatus, "Active")
+              .RequireClaim(CropCareClaims.Permission, CropCareClaims.Permissions.ManageRoles));
+
+    options.AddPolicy(CropCarePolicies.ManageCropCatalog, policy =>
+        policy.RequireRole("Admin")
+              .RequireClaim(CropCareClaims.AccountStatus, "Active")
+              .RequireClaim(CropCareClaims.Permission, CropCareClaims.Permissions.ManageCropCatalog));
+
+    options.AddPolicy(CropCarePolicies.ActiveFarmer, policy =>
+        policy.RequireRole("Farmer")
+              .RequireClaim(CropCareClaims.AccountStatus, "Active"));
+
+    options.AddPolicy(CropCarePolicies.FinanceAccess, policy =>
+        policy.RequireRole("Farmer")
+              .RequireClaim(CropCareClaims.AccountStatus, "Active")
+              .RequireClaim(CropCareClaims.Permission, CropCareClaims.Permissions.ManageFinances));
+});
 
 var app = builder.Build();
 
@@ -87,31 +135,45 @@ using (var scope = app.Services.CreateScope())
                 }
             }
 
-            // Admin credentials seed
-            var adminEmail = builder.Configuration["AdminSeed:Email"] ?? "admin@cropcare.com";
-            var adminPassword = builder.Configuration["AdminSeed:Password"] ?? "CropCare@Admin2026";
+            // Admin credentials seed strictly from configuration/environment variables (no hardcoded passwords)
+            var adminEmail = builder.Configuration["AdminSeed:Email"];
+            var adminPassword = builder.Configuration["AdminSeed:Password"];
             var adminName = builder.Configuration["AdminSeed:FullName"] ?? "CropCare Administrator";
 
-            var admin = await userManager.FindByEmailAsync(adminEmail);
-            if (admin == null)
+            if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
             {
-                admin = new ApplicationUser
+                var admin = await userManager.FindByEmailAsync(adminEmail);
+                if (admin == null)
                 {
-                    FullName = adminName,
-                    UserName = adminEmail,
-                    Email = adminEmail,
-                    EmailConfirmed = true
-                };
+                    admin = new ApplicationUser
+                    {
+                        FullName = adminName,
+                        UserName = adminEmail,
+                        Email = adminEmail,
+                        EmailConfirmed = true
+                    };
 
-                var result = await userManager.CreateAsync(admin, adminPassword);
-                if (result.Succeeded)
+                    var result = await userManager.CreateAsync(admin, adminPassword);
+                    if (result.Succeeded)
+                    {
+                        await userManager.AddToRoleAsync(admin, "Admin");
+                    }
+                }
+                else if (!await userManager.IsInRoleAsync(admin, "Admin"))
                 {
                     await userManager.AddToRoleAsync(admin, "Admin");
                 }
+
+                if (admin != null)
+                {
+                    var adminRoles = await userManager.GetRolesAsync(admin);
+                    await IdentityClaimHelper.EnsureDefaultClaimsAsync(userManager, admin, adminRoles);
+                }
             }
-            else if (!await userManager.IsInRoleAsync(admin, "Admin"))
+            else
             {
-                await userManager.AddToRoleAsync(admin, "Admin");
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                logger.LogInformation("AdminSeed configuration not provided; skipping automatic admin user creation.");
             }
         }
     }
@@ -122,10 +184,12 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// Configure HTTP request pipeline.
+// Configure HTTP request pipeline (order matters: outer exception handler -> logging -> static/routing -> session -> auth -> endpoints).
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseMiddleware<RequestLoggingMiddleware>();
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 

@@ -1,39 +1,37 @@
-﻿using Dapper;
-using Microsoft.Data.SqlClient;
-using Web_Final_Project_sem_5.Interfaces;
+﻿using Web_Final_Project_sem_5.Interfaces;
 
 namespace Web_Final_Project_sem_5.Repositories
 {
     public class Repository<T> : IRepository<T> where T : class
     {
-        protected readonly string _connectionString;
+        protected readonly IDbExecutor _db;
         protected readonly string _tableName;
 
         public Repository(IConfiguration configuration, string tableName)
+            : this(new DapperDbExecutor(configuration), tableName)
         {
-            _connectionString = configuration.GetConnectionString("DefaultConnection")!;
+        }
+
+        public Repository(IDbExecutor dbExecutor, string tableName)
+        {
+            _db = dbExecutor;
             _tableName = tableName;
         }
 
-        protected SqlConnection CreateConnection() => new SqlConnection(_connectionString);
-
         public virtual async Task<IEnumerable<T>> GetAllAsync()
         {
-            using var connection = CreateConnection();
-            return await connection.QueryAsync<T>($"SELECT * FROM {_tableName}");
+            return await _db.QueryAsync<T>($"SELECT * FROM {_tableName}");
         }
 
         public virtual async Task<T?> GetByIdAsync(int id)
         {
-            using var connection = CreateConnection();
             // Assumes primary key follows format {Singular/Table}Id or id
             var idColumn = typeof(T).GetProperties().FirstOrDefault(p => p.Name.EndsWith("Id"))?.Name ?? "Id";
-            return await connection.QueryFirstOrDefaultAsync<T>($"SELECT * FROM {_tableName} WHERE {idColumn} = @Id", new { Id = id });
+            return await _db.QueryFirstOrDefaultAsync<T>($"SELECT * FROM {_tableName} WHERE {idColumn} = @Id", new { Id = id });
         }
 
         public virtual async Task<int> AddAsync(T entity)
         {
-            using var connection = CreateConnection();
             var properties = typeof(T).GetProperties()
                 .Where(p => !p.Name.EndsWith("Id") && !p.Name.Contains("Name")) // Skip Id and virtual joined names
                 .ToList();
@@ -42,12 +40,11 @@ namespace Web_Final_Project_sem_5.Repositories
             var parameters = string.Join(", ", properties.Select(p => "@" + p.Name));
 
             var sql = $"INSERT INTO {_tableName} ({columns}) VALUES ({parameters})";
-            return await connection.ExecuteAsync(sql, entity);
+            return await _db.ExecuteAsync(sql, entity);
         }
 
         public virtual async Task<int> UpdateAsync(T entity)
         {
-            using var connection = CreateConnection();
             var idProperty = typeof(T).GetProperties().FirstOrDefault(p => p.Name.EndsWith("Id"));
             if (idProperty == null) return 0;
 
@@ -58,14 +55,13 @@ namespace Web_Final_Project_sem_5.Repositories
             var setClause = string.Join(", ", properties.Select(p => $"{p.Name} = @{p.Name}"));
             var sql = $"UPDATE {_tableName} SET {setClause} WHERE {idProperty.Name} = @{idProperty.Name}";
 
-            return await connection.ExecuteAsync(sql, entity);
+            return await _db.ExecuteAsync(sql, entity);
         }
 
         public virtual async Task<int> DeleteAsync(int id)
         {
-            using var connection = CreateConnection();
             var idColumn = typeof(T).GetProperties().FirstOrDefault(p => p.Name.EndsWith("Id"))?.Name ?? "Id";
-            return await connection.ExecuteAsync($"DELETE FROM {_tableName} WHERE {idColumn} = @Id", new { Id = id });
+            return await _db.ExecuteAsync($"DELETE FROM {_tableName} WHERE {idColumn} = @Id", new { Id = id });
         }
     }
 }

@@ -1,0 +1,154 @@
+@model Web_Final_Project_sem_5.Models.ViewModels.AdminRolesPageViewModel
+@{
+    ViewData["Title"] = "Role Management";
+    Layout = "~/Views/Shared/_AdminLayout.cshtml";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold"><i class="bi bi-shield-lock me-2 text-success"></i>Role Management</h3>
+        <p class="text-muted mb-0">View system roles, create new roles, and assign roles to users.</p>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-semibold">Create New Role</h5>
+            </div>
+            <div class="card-body">
+                <form asp-action="CreateRole" method="post" class="d-flex gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="text" name="roleName" class="form-control" placeholder="e.g. Auditor, Supervisor" required />
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-plus-circle me-1"></i> Create
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-semibold">Available Roles</h5>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Role Name</th>
+                            <th>Users</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var role in Model.Roles)
+                        {
+                            <tr>
+                                <td class="fw-bold text-success">@role.RoleName</td>
+                                <td><span class="badge bg-secondary">@role.UserCount</span></td>
+                                <td class="text-end">
+                                    @if (role.RoleName == "Admin" || role.RoleName == "Farmer")
+                                    {
+                                        <span class="badge bg-light text-muted border">Core Role</span>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="DeleteRole" method="post" class="d-inline" onsubmit="return confirm('Delete this role?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="roleId" value="@role.RoleId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0 fw-semibold">Assign Role to User</h5>
+            </div>
+            <div class="card-body">
+                <form asp-action="AssignUserRole" method="post" class="row g-3 mb-4">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">User</label>
+                        <select name="userId" class="form-select" required>
+                            <option value="">Select user...</option>
+                            @foreach (var u in Model.Users)
+                            {
+                                <option value="@u.Id">@u.FullName (@u.Email)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Role</label>
+                        <select name="roleName" class="form-select" required>
+                            <option value="">Select role...</option>
+                            @foreach (var r in Model.Roles)
+                            {
+                                <option value="@r.RoleName">@r.RoleName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-success w-100">Assign</button>
+                    </div>
+                </form>
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>User</th>
+                                <th>Current Roles</th>
+                                <th class="text-end">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var u in Model.Users)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@u.FullName</div>
+                                        <small class="text-muted">@u.Email</small>
+                                    </td>
+                                    <td>
+                                        @foreach (var r in u.Roles)
+                                        {
+                                            <span class="badge @(r == "Admin" ? "bg-primary" : "bg-success") me-1">@r</span>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        <a asp-action="UserDetails" asp-route-id="@u.Id" class="btn btn-sm btn-outline-success">Manage</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

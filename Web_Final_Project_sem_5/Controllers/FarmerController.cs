@@ -3,29 +3,40 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Web_Final_Project_sem_5.Interfaces;
 using Web_Final_Project_sem_5.Models;
+using Web_Final_Project_sem_5.Security;
+using Web_Final_Project_sem_5.Services;
 
 namespace Web_Final_Project_sem_5.Controllers
 {
-    [Authorize(Roles = "Farmer")]
+    [Authorize(Roles = "Farmer", Policy = CropCarePolicies.ActiveFarmer)]
     public class FarmerController : Controller
     {
         private readonly IFarmRepository _farmRepository;
         private readonly ICropRepository _cropRepository;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ICacheService _cacheService;
 
         public FarmerController(
             IFarmRepository farmRepository,
             ICropRepository cropRepository,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            ICacheService cacheService)
         {
             _farmRepository = farmRepository;
             _cropRepository = cropRepository;
             _userManager = userManager;
+            _cacheService = cacheService;
         }
 
         private string GetFarmerId()
         {
             return _userManager.GetUserId(User)!;
+        }
+
+        private void InvalidateStatsCache(string farmerId)
+        {
+            _cacheService.Remove(CacheKeys.FarmerStats(farmerId));
+            _cacheService.Remove(CacheKeys.AdminDashboardStats);
         }
 
         public async Task<IActionResult> Dashboard()
@@ -61,6 +72,7 @@ namespace Web_Final_Project_sem_5.Controllers
 
             farm.FarmerId = GetFarmerId();
             await _farmRepository.AddFarm(farm);
+            InvalidateStatsCache(farm.FarmerId);
             TempData["Success"] = "Farm added successfully!";
             return RedirectToAction(nameof(MyFarms));
         }
@@ -87,6 +99,7 @@ namespace Web_Final_Project_sem_5.Controllers
 
             farm.FarmerId = farmerId;
             await _farmRepository.UpdateFarm(farm);
+            InvalidateStatsCache(farmerId);
             TempData["Success"] = "Farm updated successfully!";
             return RedirectToAction(nameof(MyFarms));
         }
@@ -97,6 +110,11 @@ namespace Web_Final_Project_sem_5.Controllers
         {
             string farmerId = GetFarmerId();
             int result = await _farmRepository.DeleteFarm(id, farmerId);
+            if (result > 0)
+            {
+                InvalidateStatsCache(farmerId);
+            }
+
             TempData[result > 0 ? "Success" : "Error"] =
                 result > 0 ? "Farm removed successfully!" : "Farm not found.";
 
@@ -129,8 +147,13 @@ namespace Web_Final_Project_sem_5.Controllers
                 return RedirectToAction(nameof(MyCrops));
             }
 
+            string farmerId = GetFarmerId();
             crop.Status = "Planned";
-            int result = await _cropRepository.AddCrop(crop, GetFarmerId());
+            int result = await _cropRepository.AddCrop(crop, farmerId);
+            if (result > 0)
+            {
+                InvalidateStatsCache(farmerId);
+            }
 
             TempData[result > 0 ? "Success" : "Error"] =
                 result > 0 ? "Crop added successfully!" : "Farm not found. Please select your own farm.";
@@ -160,6 +183,11 @@ namespace Web_Final_Project_sem_5.Controllers
             }
 
             int result = await _cropRepository.UpdateCrop(crop, farmerId);
+            if (result > 0)
+            {
+                InvalidateStatsCache(farmerId);
+            }
+
             TempData[result > 0 ? "Success" : "Error"] =
                 result > 0 ? "Crop updated successfully!" : "Crop could not be updated.";
 
@@ -177,7 +205,13 @@ namespace Web_Final_Project_sem_5.Controllers
                 return RedirectToAction(nameof(MyCrops));
             }
 
-            int result = await _cropRepository.UpdateCropStatus(id, status, GetFarmerId());
+            string farmerId = GetFarmerId();
+            int result = await _cropRepository.UpdateCropStatus(id, status, farmerId);
+            if (result > 0)
+            {
+                InvalidateStatsCache(farmerId);
+            }
+
             TempData[result > 0 ? "Success" : "Error"] =
                 result > 0 ? "Crop status updated!" : "Crop not found.";
 
@@ -190,6 +224,11 @@ namespace Web_Final_Project_sem_5.Controllers
         {
             string farmerId = GetFarmerId();
             int result = await _cropRepository.DeleteCrop(id, farmerId);
+            if (result > 0)
+            {
+                InvalidateStatsCache(farmerId);
+            }
+
             TempData[result > 0 ? "Success" : "Error"] =
                 result > 0 ? "Crop removed!" : "Crop not found.";
 

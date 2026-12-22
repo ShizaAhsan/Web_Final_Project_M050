@@ -3,11 +3,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Web_Final_Project_sem_5.Interfaces;
 using Web_Final_Project_sem_5.Models;
+using Web_Final_Project_sem_5.Security;
 using Web_Final_Project_sem_5.Services;
 
 namespace Web_Final_Project_sem_5.Controllers
 {
-    [Authorize(Roles = "Farmer")]
+    [Authorize(Roles = "Farmer", Policy = CropCarePolicies.ActiveFarmer)]
     public class WeatherController : Controller
     {
         private readonly IWeatherService _weatherService;

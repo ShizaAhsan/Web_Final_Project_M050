@@ -7,6 +7,8 @@ namespace Web_Final_Project_sem_5.Interfaces
         Task<IEnumerable<Crop>> GetAllCropsByFarmerId(string farmerId);
         Task<Crop?> GetCropById(int cropId, string farmerId);
         Task<IEnumerable<CropType>> GetCropTypes();
+        Task<int> AddCropTypeAsync(CropType cropType);
+        Task<int> DeleteCropTypeAsync(int cropTypeId);
         Task<int> AddCrop(Crop crop, string farmerId);
         Task<int> UpdateCrop(Crop crop, string farmerId);
         Task<int> UpdateCropStatus(int cropId, string status, string farmerId);

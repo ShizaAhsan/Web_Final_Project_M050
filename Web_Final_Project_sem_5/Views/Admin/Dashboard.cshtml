@@ -62,6 +62,20 @@
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-6">
+                        <a asp-action="Users" class="btn btn-outline-dark w-100 py-3 text-start">
+                            <i class="bi bi-person-gear fs-3 d-block mb-1"></i>
+                            <strong>User Management</strong>
+                            <div class="small text-muted">Roles, claims &amp; status</div>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a asp-action="Roles" class="btn btn-outline-secondary w-100 py-3 text-start">
+                            <i class="bi bi-shield-lock fs-3 d-block mb-1"></i>
+                            <strong>Role Management</strong>
+                            <div class="small text-muted">Manage &amp; assign roles</div>
+                        </a>
+                    </div>
+                    <div class="col-6">
                         <a asp-action="Farmers" class="btn btn-outline-primary w-100 py-3 text-start">
                             <i class="bi bi-people fs-3 d-block mb-1"></i>
                             <strong>Manage Farmers</strong>
@@ -89,6 +103,13 @@
                             <div class="small text-muted">Add agricultural types</div>
                         </a>
                     </div>
+                </div>
+                <hr class="my-3" />
+                <div class="d-flex flex-wrap gap-2 small">
+                    <span class="badge bg-warning text-dark px-3 py-2">Planned: @(ViewBag.PlannedCropsCount ?? 0)</span>
+                    <span class="badge bg-primary px-3 py-2">Growing: @(ViewBag.GrowingCropsCount ?? 0)</span>
+                    <span class="badge bg-success px-3 py-2">Harvested: @(ViewBag.HarvestedCropsCount ?? 0)</span>
+                    <span class="badge bg-secondary px-3 py-2">Total Harvests: @(ViewBag.TotalHarvestCount ?? 0)</span>
                 </div>
             </div>
         </div>

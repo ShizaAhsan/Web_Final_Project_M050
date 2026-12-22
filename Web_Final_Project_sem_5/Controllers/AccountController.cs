@@ -1,8 +1,11 @@
-﻿
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Web_Final_Project_sem_5.Models;
 using Web_Final_Project_sem_5.Models.ViewModels;
+using Web_Final_Project_sem_5.Security;
+using Web_Final_Project_sem_5.Services;
+
 namespace Web_Final_Project_sem_5.Controllers
 {
     public class AccountController : Controller
@@ -10,15 +13,18 @@ namespace Web_Final_Project_sem_5.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly ICacheService _cacheService;
 
         public AccountController(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
-            RoleManager<IdentityRole> roleManager)
+            RoleManager<IdentityRole> roleManager,
+            ICacheService cacheService)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _roleManager = roleManager;
+            _cacheService = cacheService;
         }
 
         // LOGIN - GET
@@ -29,8 +35,6 @@ namespace Web_Final_Project_sem_5.Controllers
         }
 
         // LOGIN - POST
-        
-
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model)
@@ -55,6 +59,15 @@ namespace Web_Final_Project_sem_5.Controllers
                 });
             }
 
+            if (await _userManager.IsLockedOutAsync(user))
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = "Your account has been disabled or locked. Please contact an administrator."
+                });
+            }
+
             bool hasRole = await _userManager.IsInRoleAsync(user, model.Role);
 
             if (!hasRole)
@@ -66,6 +79,9 @@ namespace Web_Final_Project_sem_5.Controllers
                 });
             }
 
+            var roles = await _userManager.GetRolesAsync(user);
+            await IdentityClaimHelper.EnsureDefaultClaimsAsync(_userManager, user, roles);
+
             var result = await _signInManager.PasswordSignInAsync(
                 user,
                 model.Password,
@@ -73,18 +89,20 @@ namespace Web_Final_Project_sem_5.Controllers
                 lockoutOnFailure: true
             );
 
+            if (result.IsLockedOut)
+            {
+                return Json(new
+                {
+                    success = false,
+                    message = "Your account is locked. Please contact an administrator."
+                });
+            }
+
             if (result.Succeeded)
             {
-                string redirectUrl;
-
-                if (model.Role == "Admin")
-                {
-                    redirectUrl = Url.Action("Dashboard", "Admin");
-                }
-                else
-                {
-                    redirectUrl = Url.Action("Dashboard", "Farmer");
-                }
+                string? redirectUrl = model.Role == "Admin"
+                    ? Url.Action("Dashboard", "Admin")
+                    : Url.Action("Dashboard", "Farmer");
 
                 return Json(new
                 {
@@ -92,6 +110,7 @@ namespace Web_Final_Project_sem_5.Controllers
                     redirectUrl = redirectUrl
                 });
             }
+
             return Json(new
             {
                 success = false,
@@ -105,7 +124,6 @@ namespace Web_Final_Project_sem_5.Controllers
         {
             return View();
         }
-
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -171,6 +189,9 @@ namespace Web_Final_Project_sem_5.Controllers
                 return View(model);
             }
 
+            await IdentityClaimHelper.EnsureDefaultClaimsAsync(_userManager, user, new List<string> { roleName });
+            _cacheService.Remove(CacheKeys.AdminDashboardStats);
+
             await _signInManager.SignInAsync(user, isPersistent: false);
 
             TempData["SuccessMessage"] =
@@ -183,13 +204,23 @@ namespace Web_Final_Project_sem_5.Controllers
 
             return RedirectToAction("Dashboard", "Farmer");
         }
-        //LOGOUT
+
+        // LOGOUT
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
             await _signInManager.SignOutAsync();
 
             return RedirectToAction("Index", "Home");
+        }
+
+        // ACCESS DENIED
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult AccessDenied()
+        {
+            return View();
         }
 
         // Existing Register route

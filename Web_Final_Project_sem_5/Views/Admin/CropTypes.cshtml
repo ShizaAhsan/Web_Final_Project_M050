@@ -64,6 +64,7 @@
                                 <th>#</th>
                                 <th>Crop Name</th>
                                 <th>Description</th>
+                                <th class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -73,6 +74,15 @@
                                     <td>@type.CropTypeId</td>
                                     <td class="fw-bold text-success">@type.CropName</td>
                                     <td class="text-muted small">@type.Description</td>
+                                    <td class="text-end">
+                                        <form asp-action="DeleteCropType" method="post" class="d-inline" onsubmit="return confirm('Delete this crop category?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@type.CropTypeId" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
                                 </tr>
                             }
                         </tbody>

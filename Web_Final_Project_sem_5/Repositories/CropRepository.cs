@@ -1,24 +1,30 @@
-﻿using Dapper;
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Caching.Memory;
+﻿using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Web_Final_Project_sem_5.Interfaces;
 using Web_Final_Project_sem_5.Models;
+using Web_Final_Project_sem_5.Services;
 
 namespace Web_Final_Project_sem_5.Repositories
 {
     public class CropRepository : Repository<Crop>, ICropRepository
     {
         private readonly IMemoryCache _memoryCache;
-        private const string CropTypesCacheKey = "CropTypes_List";
 
-        public CropRepository(IConfiguration configuration, IMemoryCache memoryCache) : base(configuration, "Crops")
+        public CropRepository(IConfiguration configuration, IMemoryCache memoryCache)
+            : base(configuration, "Crops")
+        {
+            _memoryCache = memoryCache;
+        }
+
+        [ActivatorUtilitiesConstructor]
+        public CropRepository(IDbExecutor dbExecutor, IMemoryCache memoryCache)
+            : base(dbExecutor, "Crops")
         {
             _memoryCache = memoryCache;
         }
 
         public async Task<IEnumerable<Crop>> GetAllCropsByFarmerId(string farmerId)
         {
-            using var connection = CreateConnection();
             string query = @"
                 SELECT c.*, ct.CropName, f.FarmName
                 FROM Crops c
@@ -27,12 +33,11 @@ namespace Web_Final_Project_sem_5.Repositories
                 WHERE f.FarmerId = @FarmerId AND f.IsActive = 1
                 ORDER BY c.CreatedAt DESC";
 
-            return await connection.QueryAsync<Crop>(query, new { FarmerId = farmerId });
+            return await _db.QueryAsync<Crop>(query, new { FarmerId = farmerId });
         }
 
         public async Task<Crop?> GetCropById(int cropId, string farmerId)
         {
-            using var connection = CreateConnection();
             string query = @"
                 SELECT c.*, ct.CropName, f.FarmName
                 FROM Crops c
@@ -40,37 +45,59 @@ namespace Web_Final_Project_sem_5.Repositories
                 INNER JOIN Farms f ON c.FarmId = f.FarmId
                 WHERE c.CropId = @CropId AND f.FarmerId = @FarmerId AND f.IsActive = 1";
 
-            return await connection.QueryFirstOrDefaultAsync<Crop>(query, new { CropId = cropId, FarmerId = farmerId });
+            return await _db.QueryFirstOrDefaultAsync<Crop>(query, new { CropId = cropId, FarmerId = farmerId });
         }
 
         public async Task<IEnumerable<CropType>> GetCropTypes()
         {
-            if (_memoryCache.TryGetValue(CropTypesCacheKey, out IEnumerable<CropType>? cachedTypes) && cachedTypes != null)
+            if (_memoryCache.TryGetValue(CacheKeys.CropTypesList, out IEnumerable<CropType>? cachedTypes) && cachedTypes != null)
             {
                 return cachedTypes;
             }
 
-            using var connection = CreateConnection();
             string query = "SELECT CropTypeId, CropName, Description FROM CropTypes ORDER BY CropName";
-            var cropTypes = await connection.QueryAsync<CropType>(query);
+            var cropTypes = (await _db.QueryAsync<CropType>(query)).ToList();
 
             var cacheEntryOptions = new MemoryCacheEntryOptions()
                 .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
                 .SetSlidingExpiration(TimeSpan.FromMinutes(10));
 
-            _memoryCache.Set(CropTypesCacheKey, cropTypes, cacheEntryOptions);
+            _memoryCache.Set(CacheKeys.CropTypesList, cropTypes, cacheEntryOptions);
             return cropTypes;
+        }
+
+        public async Task<int> AddCropTypeAsync(CropType cropType)
+        {
+            string query = "INSERT INTO CropTypes (CropName, Description) VALUES (@CropName, @Description)";
+            int rows = await _db.ExecuteAsync(query, cropType);
+            if (rows > 0)
+            {
+                _memoryCache.Remove(CacheKeys.CropTypesList);
+                _memoryCache.Remove(CacheKeys.AdminDashboardStats);
+            }
+            return rows;
+        }
+
+        public async Task<int> DeleteCropTypeAsync(int cropTypeId)
+        {
+            string query = "DELETE FROM CropTypes WHERE CropTypeId = @CropTypeId";
+            int rows = await _db.ExecuteAsync(query, new { CropTypeId = cropTypeId });
+            if (rows > 0)
+            {
+                _memoryCache.Remove(CacheKeys.CropTypesList);
+                _memoryCache.Remove(CacheKeys.AdminDashboardStats);
+            }
+            return rows;
         }
 
         public async Task<int> AddCrop(Crop crop, string farmerId)
         {
-            using var connection = CreateConnection();
             string query = @"
                 INSERT INTO Crops (FarmId, CropTypeId, SowingDate, ExpectedHarvestDate, Status, Notes, CreatedAt)
                 SELECT @FarmId, @CropTypeId, @SowingDate, @ExpectedHarvestDate, @Status, @Notes, GETDATE()
                 FROM Farms WHERE FarmId = @FarmId AND FarmerId = @FarmerId AND IsActive = 1";
 
-            return await connection.ExecuteAsync(query, new
+            return await _db.ExecuteAsync(query, new
             {
                 crop.FarmId,
                 crop.CropTypeId,
@@ -84,7 +111,6 @@ namespace Web_Final_Project_sem_5.Repositories
 
         public async Task<int> UpdateCrop(Crop crop, string farmerId)
         {
-            using var connection = CreateConnection();
             string query = @"
                 UPDATE c
                 SET c.FarmId = @FarmId,
@@ -102,7 +128,7 @@ namespace Web_Final_Project_sem_5.Repositories
                     WHERE newFarm.FarmId = @FarmId AND newFarm.FarmerId = @FarmerId AND newFarm.IsActive = 1
                 )";
 
-            return await connection.ExecuteAsync(query, new
+            return await _db.ExecuteAsync(query, new
             {
                 crop.CropId,
                 crop.FarmId,
@@ -116,7 +142,6 @@ namespace Web_Final_Project_sem_5.Repositories
 
         public async Task<int> UpdateCropStatus(int cropId, string status, string farmerId)
         {
-            using var connection = CreateConnection();
             string query = @"
                 UPDATE c
                 SET c.Status = @Status,
@@ -125,24 +150,22 @@ namespace Web_Final_Project_sem_5.Repositories
                 INNER JOIN Farms f ON c.FarmId = f.FarmId
                 WHERE c.CropId = @CropId AND f.FarmerId = @FarmerId AND f.IsActive = 1";
 
-            return await connection.ExecuteAsync(query, new { CropId = cropId, Status = status, FarmerId = farmerId });
+            return await _db.ExecuteAsync(query, new { CropId = cropId, Status = status, FarmerId = farmerId });
         }
 
         public async Task<int> DeleteCrop(int cropId, string farmerId)
         {
-            using var connection = CreateConnection();
             string query = @"
                 DELETE c
                 FROM Crops c
                 INNER JOIN Farms f ON c.FarmId = f.FarmId
                 WHERE c.CropId = @CropId AND f.FarmerId = @FarmerId AND f.IsActive = 1";
 
-            return await connection.ExecuteAsync(query, new { CropId = cropId, FarmerId = farmerId });
+            return await _db.ExecuteAsync(query, new { CropId = cropId, FarmerId = farmerId });
         }
 
         public async Task<IEnumerable<Crop>> GetFarmHistory(int farmId, string farmerId)
         {
-            using var connection = CreateConnection();
             string query = @"
                 SELECT c.*, ct.CropName, f.FarmName
                 FROM Crops c
@@ -151,12 +174,11 @@ namespace Web_Final_Project_sem_5.Repositories
                 WHERE c.FarmId = @FarmId AND f.FarmerId = @FarmerId AND f.IsActive = 1
                 ORDER BY c.SowingDate DESC";
 
-            return await connection.QueryAsync<Crop>(query, new { FarmId = farmId, FarmerId = farmerId });
+            return await _db.QueryAsync<Crop>(query, new { FarmId = farmId, FarmerId = farmerId });
         }
 
         public async Task<IEnumerable<Crop>> GetAllCropsWithDetailsAsync()
         {
-            using var connection = CreateConnection();
             string query = @"
                 SELECT c.*, ct.CropName, f.FarmName
                 FROM Crops c
@@ -164,24 +186,22 @@ namespace Web_Final_Project_sem_5.Repositories
                 INNER JOIN Farms f ON c.FarmId = f.FarmId
                 ORDER BY c.CreatedAt DESC";
 
-            return await connection.QueryAsync<Crop>(query);
+            return await _db.QueryAsync<Crop>(query);
         }
 
         public async Task<int> GetActiveCropsCountAsync(string farmerId)
         {
-            using var connection = CreateConnection();
             string query = @"
                 SELECT COUNT(1)
                 FROM Crops c
                 INNER JOIN Farms f ON c.FarmId = f.FarmId
                 WHERE f.FarmerId = @FarmerId AND f.IsActive = 1 AND c.Status IN ('Planned', 'Growing')";
 
-            return await connection.ExecuteScalarAsync<int>(query, new { FarmerId = farmerId });
+            return await _db.ExecuteScalarAsync<int>(query, new { FarmerId = farmerId });
         }
 
         public async Task<IEnumerable<Crop>> GetUpcomingHarvestCropsAsync(string farmerId, int days = 30)
         {
-            using var connection = CreateConnection();
             string query = @"
                 SELECT c.*, ct.CropName, f.FarmName
                 FROM Crops c
@@ -193,7 +213,7 @@ namespace Web_Final_Project_sem_5.Repositories
                 AND c.ExpectedHarvestDate BETWEEN CAST(GETDATE() AS DATE) AND DATEADD(day, @Days, CAST(GETDATE() AS DATE))
                 ORDER BY c.ExpectedHarvestDate ASC";
 
-            return await connection.QueryAsync<Crop>(query, new { FarmerId = farmerId, Days = days });
+            return await _db.QueryAsync<Crop>(query, new { FarmerId = farmerId, Days = days });
         }
     }
 }

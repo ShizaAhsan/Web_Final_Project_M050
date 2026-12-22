@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Web_Final_Project_sem_5.Interfaces;
 using Web_Final_Project_sem_5.Models;
+using Web_Final_Project_sem_5.Services;
 
 namespace Web_Final_Project_sem_5.ViewComponents
 {
@@ -19,17 +20,20 @@ namespace Web_Final_Project_sem_5.ViewComponents
         private readonly ICropRepository _cropRepo;
         private readonly ITransactionRepository _transactionRepo;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ICacheService _cacheService;
 
         public FarmerStatsViewComponent(
             IFarmRepository farmRepo,
             ICropRepository cropRepo,
             ITransactionRepository transactionRepo,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            ICacheService cacheService)
         {
             _farmRepo = farmRepo;
             _cropRepo = cropRepo;
             _transactionRepo = transactionRepo;
             _userManager = userManager;
+            _cacheService = cacheService;
         }
 
         public async Task<IViewComponentResult> InvokeAsync()
@@ -38,6 +42,12 @@ namespace Web_Final_Project_sem_5.ViewComponents
             if (string.IsNullOrEmpty(farmerId))
             {
                 return View(new FarmerStatsViewModel());
+            }
+
+            string cacheKey = CacheKeys.FarmerStats(farmerId);
+            if (_cacheService.TryGetValue(cacheKey, out FarmerStatsViewModel? cachedModel) && cachedModel != null)
+            {
+                return View(cachedModel);
             }
 
             var farms = await _farmRepo.GetAllFarmsByFarmerId(farmerId);
@@ -53,6 +63,7 @@ namespace Web_Final_Project_sem_5.ViewComponents
                 NetProfitLoss = income - expense
             };
 
+            _cacheService.Set(cacheKey, model, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(1));
             return View(model);
         }
     }
